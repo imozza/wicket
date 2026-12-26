@@ -86,23 +86,38 @@ public class CrossOriginEmbedderPolicyRequestCycleListener implements IRequestCy
 		protect(cycle, handler);
 	}
 
+	/**
+	 * Sets the header on the response of the cycle, unless the request path is exempted.
+	 *
+	 * @param cycle
+	 *            the request cycle
+	 * @param handler
+	 *            the resolved request handler, or {@code null} when called from
+	 *            {@link #onBeginRequest(RequestCycle)}, before a handler is resolved;
+	 *            subclasses must not dereference it unconditionally
+	 */
 	protected void protect(RequestCycle cycle, IRequestHandler handler)
 	{
 		final String path = cycle.getRequest().getUrl().getPath();
 		final String coepHeaderName = coepConfig.getCoepHeader();
-
-		if (coepConfig.getExemptions().contains(path))
-		{
-			log.debug("Request path {} is exempted from COEP, no '{}' header added", path, coepHeaderName);
-			return;
-		}
 
 		if (cycle.getResponse() instanceof WebResponse)
 		{
 			WebResponse webResponse = (WebResponse) cycle.getResponse();
 			if (webResponse.isHeaderSupported())
 			{
-				webResponse.setHeader(coepHeaderName, REQUIRE_CORP);
+				if (coepConfig.getExemptions().contains(path))
+				{
+					log.debug("Request path {} is exempted from COEP, no '{}' header added",
+						path, coepHeaderName);
+					// a null value removes the header ServletWebResponse set when the
+					// response was created, before the request url was known
+					webResponse.setHeader(coepHeaderName, null);
+				}
+				else
+				{
+					webResponse.setHeader(coepHeaderName, REQUIRE_CORP);
+				}
 			}
 		}
 	}

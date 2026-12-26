@@ -100,7 +100,7 @@ public class SecuritySettings
 	 * Represents the configuration for Referrer-Policy headers
 	 */
 	private ReferrerPolicyConfiguration referrerPolicyConfiguration =
-		new ReferrerPolicyConfiguration(ReferrerPolicyMode.SAME_ORIGIN);
+		new ReferrerPolicyConfiguration(ReferrerPolicyMode.STRICT_ORIGIN_WHEN_CROSS_ORIGIN);
 
 	private final ResourceIsolationConfiguration resourceIsolationConfiguration =
 		new ResourceIsolationConfiguration();
@@ -392,7 +392,7 @@ public class SecuritySettings
 
 	/**
 	 * @return the configuration of the {@code Referrer-Policy} header, which is set to
-	 *         {@code same-origin} by default
+	 *         {@code strict-origin-when-cross-origin} by default
 	 * @see ReferrerPolicyConfiguration
 	 * @since 12.0.0
 	 */

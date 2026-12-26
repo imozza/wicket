@@ -35,6 +35,7 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import org.apache.wicket.Application;
 import org.apache.wicket.ThreadContext;
 import org.apache.wicket.protocol.http.mock.MockHttpServletRequest;
+import org.apache.wicket.protocol.http.ReferrerPolicyConfiguration.ReferrerPolicyMode;
 import org.apache.wicket.protocol.http.mock.MockHttpServletResponse;
 import org.apache.wicket.request.Url;
 import org.apache.wicket.request.UrlRenderer;
@@ -311,6 +312,8 @@ class ServletWebResponseTest
 
 		verify(httpServletResponse, never())
 			.setHeader(ArgumentMatchers.eq("X-Content-Type-Options"), ArgumentMatchers.any());
+		verify(httpServletResponse, never())
+			.setHeader(ArgumentMatchers.eq("Referrer-Policy"), ArgumentMatchers.any());
 	}
 
 	@Test
@@ -325,6 +328,55 @@ class ServletWebResponseTest
 
 		verify(httpServletResponse, never())
 			.setHeader(ArgumentMatchers.eq("X-Content-Type-Options"), ArgumentMatchers.any());
+	}
+
+	@Test
+	void isCreatedWithSecurityHeaders()
+	{
+		HttpServletResponse httpServletResponse = mock(HttpServletResponse.class);
+		bindApplication(new SecuritySettings());
+
+		new ServletWebResponse(mock(ServletWebRequest.class), httpServletResponse);
+
+		verify(httpServletResponse).setHeader("Referrer-Policy",
+			"strict-origin-when-cross-origin");
+		verify(httpServletResponse).setHeader("Cross-Origin-Opener-Policy", "same-origin");
+		verify(httpServletResponse).setHeader("Cross-Origin-Embedder-Policy-Report-Only",
+			"require-corp");
+	}
+
+	@Test
+	void resetSetsSecurityHeadersAgain()
+	{
+		HttpServletResponse httpServletResponse = mock(HttpServletResponse.class);
+		bindApplication(new SecuritySettings());
+
+		new ServletWebResponse(mock(ServletWebRequest.class), httpServletResponse).reset();
+
+		InOrder inOrder = inOrder(httpServletResponse);
+		inOrder.verify(httpServletResponse).setHeader("Referrer-Policy",
+			"strict-origin-when-cross-origin");
+		inOrder.verify(httpServletResponse).reset();
+		inOrder.verify(httpServletResponse).setHeader("Referrer-Policy",
+			"strict-origin-when-cross-origin");
+		inOrder.verify(httpServletResponse).setHeader("Cross-Origin-Opener-Policy",
+			"same-origin");
+		inOrder.verify(httpServletResponse)
+			.setHeader("Cross-Origin-Embedder-Policy-Report-Only", "require-corp");
+	}
+
+	@Test
+	void setsNoReferrerPolicyWhenDisabled()
+	{
+		HttpServletResponse httpServletResponse = mock(HttpServletResponse.class);
+		SecuritySettings settings = new SecuritySettings();
+		settings.setReferrerPolicyConfiguration(ReferrerPolicyMode.DISABLED);
+		bindApplication(settings);
+
+		new ServletWebResponse(mock(ServletWebRequest.class), httpServletResponse).reset();
+
+		verify(httpServletResponse, never())
+			.setHeader(ArgumentMatchers.eq("Referrer-Policy"), ArgumentMatchers.any());
 	}
 
 	private void bindApplication(SecuritySettings settings)

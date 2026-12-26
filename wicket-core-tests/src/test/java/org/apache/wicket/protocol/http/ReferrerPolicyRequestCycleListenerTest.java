@@ -19,12 +19,18 @@ package org.apache.wicket.protocol.http;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import jakarta.servlet.http.HttpServletResponse;
+
 import org.apache.wicket.coep.CrossOriginEmbedderPolicyConfiguration.CoepMode;
 import org.apache.wicket.mock.MockApplication;
 import org.apache.wicket.protocol.http.ReferrerPolicyConfiguration.ReferrerPolicyMode;
 import org.apache.wicket.util.tester.WicketTester;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tests for the {@code Referrer-Policy} header set by
@@ -57,18 +63,18 @@ class ReferrerPolicyRequestCycleListenerTest
 					getSecuritySettings().setReferrerPolicyConfiguration(mode, exemptions);
 				}
 				mountPage("exempt", MockPage.class);
-				mountPage("exempt/page", MockPage.class);
+				mountPage("exempt/page", FirstPage.class);
 			}
 		};
 		return new WicketTester(application);
 	}
 
 	@Test
-	void sameOriginByDefault()
+	void strictOriginWhenCrossOriginByDefault()
 	{
 		tester = createTester(null);
 		tester.startPage(MockPage.class);
-		assertEquals("same-origin",
+		assertEquals("strict-origin-when-cross-origin",
 			tester.getLastResponse().getHeader("Referrer-Policy"));
 	}
 
@@ -120,15 +126,38 @@ class ReferrerPolicyRequestCycleListenerTest
 		};
 		tester = new WicketTester(application);
 
-		// No handler is resolved for this path, so the headers can only come from
-		// onBeginRequest.
+		// No handler is resolved for this path. WicketTester alone does not prove the
+		// real-404 path through WicketFilter; WicketFilterTest does.
 		tester.executeUrl("no-such-path");
 
-		assertEquals("same-origin",
+		assertEquals("strict-origin-when-cross-origin",
 			tester.getLastResponse().getHeader("Referrer-Policy"));
 		assertEquals("same-origin",
 			tester.getLastResponse().getHeader("Cross-Origin-Opener-Policy"));
 		assertEquals("require-corp",
 			tester.getLastResponse().getHeader("Cross-Origin-Embedder-Policy"));
+	}
+
+	@Test
+	void headersSurviveResetAndError(@TempDir Path directory) throws Exception
+	{
+		File file = Files.writeString(directory.resolve("a.txt"), "a").toFile();
+		tester = createTester(null);
+		tester.startPage(new ContentTypeOptionsPage(file));
+
+		tester.clickLink("reset");
+		assertEquals(HttpServletResponse.SC_OK, tester.getLastResponse().getStatus());
+		assertEquals("strict-origin-when-cross-origin",
+			tester.getLastResponse().getHeader("Referrer-Policy"));
+		assertEquals("same-origin",
+			tester.getLastResponse().getHeader("Cross-Origin-Opener-Policy"));
+
+		tester.startPage(new ContentTypeOptionsPage(file));
+		tester.clickLink("notFound");
+		assertEquals(HttpServletResponse.SC_NOT_FOUND, tester.getLastResponse().getStatus());
+		assertEquals("strict-origin-when-cross-origin",
+			tester.getLastResponse().getHeader("Referrer-Policy"));
+		assertEquals("same-origin",
+			tester.getLastResponse().getHeader("Cross-Origin-Opener-Policy"));
 	}
 }

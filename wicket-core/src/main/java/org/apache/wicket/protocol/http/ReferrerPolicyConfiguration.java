@@ -27,10 +27,13 @@ import org.apache.wicket.util.lang.Args;
  * Configuration for the {@code Referrer-Policy} response header, which controls how much
  * referrer information browsers include with requests made from a page.
  * <p>
- * By default Wicket sends {@code Referrer-Policy: same-origin}, so the full URL is only sent
- * as referrer to same-origin destinations and no referrer is sent cross-origin. This avoids
- * leaking page URLs (which may contain sensitive path or query data) to other origins, while
- * keeping referrer information available within the application itself.
+ * By default Wicket sends {@code Referrer-Policy: strict-origin-when-cross-origin}, the
+ * default browsers apply when no header is sent, made explicit: the full URL is sent as
+ * referrer to same-origin destinations, only the origin cross-origin, and nothing when
+ * navigating from HTTPS to HTTP. The stricter {@link ReferrerPolicyMode#SAME_ORIGIN} remains
+ * available, but it breaks content that needs a referrer, such as embedded video players,
+ * and makes browsers send {@code Origin: null} with form posts to another origin, which the
+ * receiver may reject.
  * <p>
  * The mode and the exempted paths can be changed in
  * {@link org.apache.wicket.settings.SecuritySettings#setReferrerPolicyConfiguration(ReferrerPolicyMode, String...)}

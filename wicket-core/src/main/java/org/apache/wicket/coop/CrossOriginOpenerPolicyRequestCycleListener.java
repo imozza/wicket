@@ -84,22 +84,37 @@ public class CrossOriginOpenerPolicyRequestCycleListener implements IRequestCycl
 	}
 
 
+	/**
+	 * Sets the header on the response of the cycle, unless the request path is exempted.
+	 *
+	 * @param cycle
+	 *            the request cycle
+	 * @param handler
+	 *            the resolved request handler, or {@code null} when called from
+	 *            {@link #onBeginRequest(RequestCycle)}, before a handler is resolved;
+	 *            subclasses must not dereference it unconditionally
+	 */
 	protected void protect(RequestCycle cycle, IRequestHandler handler)
 	{
 		String path = cycle.getRequest().getUrl().getPath();
-
-		if (coopConfig.getExemptions().contains(path))
-		{
-			log.debug("Request path {} is exempted from COOP, no {} header added", path, COOP_HEADER);
-			return;
-		}
 
 		if (cycle.getResponse() instanceof WebResponse)
 		{
 			WebResponse webResponse = (WebResponse) cycle.getResponse();
 			if (webResponse.isHeaderSupported())
 			{
-				webResponse.setHeader(COOP_HEADER, coopConfig.getHeaderValue());
+				if (coopConfig.getExemptions().contains(path))
+				{
+					log.debug("Request path {} is exempted from COOP, no {} header added", path,
+						COOP_HEADER);
+					// a null value removes the header ServletWebResponse set when the
+					// response was created, before the request url was known
+					webResponse.setHeader(COOP_HEADER, null);
+				}
+				else
+				{
+					webResponse.setHeader(COOP_HEADER, coopConfig.getHeaderValue());
+				}
 			}
 		}
 	}

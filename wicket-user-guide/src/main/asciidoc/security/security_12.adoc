@@ -1,0 +1,41 @@
+////
+   Licensed to the Apache Software Foundation (ASF) under one or more
+   contributor license agreements.  See the NOTICE file distributed with
+   this work for additional information regarding copyright ownership.
+   The ASF licenses this file to You under the Apache License, Version 2.0
+   (the "License"); you may not use this file except in compliance with
+   the License.  You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+////
+
+The https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy[Referrer-Policy] response header controls how much referrer information browsers include with requests made from a page. Wicket sets _Referrer-Policy: strict-origin-when-cross-origin_ on every response by default: the full URL as referrer to same-origin destinations, only the origin cross-origin, and nothing when navigating from HTTPS to HTTP. That is the policy browsers already apply when no header is sent, made explicit. The header is set when the response is created and again after the response is reset, so error pages and the _404_ response to a path that resolves no handler carry it as well. A handler that sets its own _Referrer-Policy_ header overrides the configured default.
+
+The mode and exempted paths are configured in _init()_ through _SecuritySettings_. Exempted paths are matched against the path of the request URL relative to the Wicket filter path, without a leading slash; an exemption ending in _/*_ matches every path below it.
+
+[source,java]
+----
+@Override
+protected void init()
+{
+   super.init();
+
+   // a stricter policy; same-origin breaks embeds that need a Referer, such as
+   // video players, and makes browsers send Origin: null with form posts to
+   // another origin
+   getSecuritySettings().setReferrerPolicyConfiguration(ReferrerPolicyMode.SAME_ORIGIN);
+
+   // or exempted paths
+   getSecuritySettings().setReferrerPolicyConfiguration(
+       ReferrerPolicyMode.STRICT_ORIGIN_WHEN_CROSS_ORIGIN, "exempt", "also-exempt/*");
+
+   // or no header at all
+   getSecuritySettings().setReferrerPolicyConfiguration(ReferrerPolicyMode.DISABLED);
+}
+----

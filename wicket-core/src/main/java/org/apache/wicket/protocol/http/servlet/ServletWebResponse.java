@@ -23,20 +23,28 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.wicket.Application;
 import org.apache.wicket.WicketRuntimeException;
+import org.apache.wicket.coep.CrossOriginEmbedderPolicyConfiguration;
+import org.apache.wicket.coop.CrossOriginOpenerPolicyConfiguration;
 import org.apache.wicket.protocol.http.ContentTypeOptionsConfiguration;
+import org.apache.wicket.protocol.http.ReferrerPolicyConfiguration;
 import org.apache.wicket.request.Url;
 import org.apache.wicket.request.UrlRenderer;
 import org.apache.wicket.request.cycle.RequestCycle;
 import org.apache.wicket.request.http.WebResponse;
+import org.apache.wicket.settings.SecuritySettings;
 import org.apache.wicket.util.lang.Args;
 import org.apache.wicket.util.string.Strings;
 
 /**
  * WebResponse that wraps a {@link ServletWebResponse}.
  * <p>
- * It sets the {@code X-Content-Type-Options: nosniff} header on the response when it is created
- * and again after {@link #reset()}, whatever the content type of the response, unless the
- * {@link ContentTypeOptionsConfiguration} of the application turns it off.
+ * It sets the security headers of the application on the response when it is created and
+ * again after {@link #reset()}: {@code X-Content-Type-Options: nosniff}, whatever the content
+ * type of the response, unless the {@link ContentTypeOptionsConfiguration} turns it off, and
+ * the {@code Referrer-Policy}, {@code Cross-Origin-Opener-Policy} and
+ * {@code Cross-Origin-Embedder-Policy} headers of the {@link SecuritySettings}, honouring
+ * their exempted paths. Setting them here, before the response is wrapped for buffering, puts
+ * them on responses that never resolve a handler, such as a 404 for an unknown path, as well.
  * 
  * @author Matej Knopp
  */
@@ -60,7 +68,7 @@ public class ServletWebResponse extends WebResponse
 
 		this.httpServletResponse = httpServletResponse;
 		this.webRequest = webRequest;
-		setContentTypeOptions();
+		setSecurityHeaders();
 	}
 
 	@Override
@@ -180,13 +188,44 @@ public class ServletWebResponse extends WebResponse
 		}
 	}
 
-	private void setContentTypeOptions()
+	private void setSecurityHeaders()
 	{
-		if (Application.exists() && Application.get().getSecuritySettings()
-			.getContentTypeOptionsConfiguration().isEnabled())
+		if (!Application.exists())
+		{
+			return;
+		}
+
+		SecuritySettings securitySettings = Application.get().getSecuritySettings();
+
+		if (securitySettings.getContentTypeOptionsConfiguration().isEnabled())
 		{
 			httpServletResponse.setHeader(ContentTypeOptionsConfiguration.HEADER_NAME,
 				ContentTypeOptionsConfiguration.NOSNIFF);
+		}
+
+		Url url = webRequest.getUrl();
+		String path = url == null ? null : url.getPath();
+
+		ReferrerPolicyConfiguration referrerPolicy = securitySettings
+			.getReferrerPolicyConfiguration();
+		if (referrerPolicy.isEnabled() && (url == null || !referrerPolicy.isExempted(url)))
+		{
+			httpServletResponse.setHeader("Referrer-Policy",
+				referrerPolicy.getMode().getKeyword());
+		}
+
+		CrossOriginOpenerPolicyConfiguration coop = securitySettings
+			.getCrossOriginOpenerPolicyConfiguration();
+		if (coop.isEnabled() && !coop.getExemptions().contains(path))
+		{
+			httpServletResponse.setHeader("Cross-Origin-Opener-Policy", coop.getHeaderValue());
+		}
+
+		CrossOriginEmbedderPolicyConfiguration coep = securitySettings
+			.getCrossOriginEmbedderPolicyConfiguration();
+		if (coep.isEnabled() && !coep.getExemptions().contains(path))
+		{
+			httpServletResponse.setHeader(coep.getCoepHeader(), "require-corp");
 		}
 	}
 
@@ -346,7 +385,7 @@ public class ServletWebResponse extends WebResponse
 		super.reset();
 		httpServletResponse.reset();
 		redirect = false;
-		setContentTypeOptions();
+		setSecurityHeaders();
 	}
 
 	@Override

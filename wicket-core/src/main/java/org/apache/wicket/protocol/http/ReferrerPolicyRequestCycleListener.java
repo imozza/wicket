@@ -25,10 +25,12 @@ import org.apache.wicket.util.lang.Args;
  * A request cycle listener that sets the {@code Referrer-Policy} header on the response,
  * based on the {@link ReferrerPolicyConfiguration} given to it.
  * <p>
- * The header is set in {@link #onBeginRequest(RequestCycle)}, before a request handler is
- * resolved, so that it is also present on responses that never resolve a handler, such as a
- * 404 for an unknown path. A handler that sets its own {@code Referrer-Policy} header
- * afterwards overrides the configured default.
+ * For servlet responses the header is already set by
+ * {@link org.apache.wicket.protocol.http.servlet.ServletWebResponse} when the response is
+ * created and after it is reset, which also covers responses that never resolve a handler,
+ * such as a 404 for an unknown path. This listener sets it in
+ * {@link #onBeginRequest(RequestCycle)} as well, for other responses. A handler that sets
+ * its own {@code Referrer-Policy} header afterwards overrides the configured default.
  *
  * @see ReferrerPolicyConfiguration
  * @since 12.0.0
@@ -52,9 +54,13 @@ public class ReferrerPolicyRequestCycleListener implements IRequestCycleListener
 	public void onBeginRequest(RequestCycle cycle)
 	{
 		if (config.isEnabled() && cycle.getResponse() instanceof WebResponse webResponse
-			&& webResponse.isHeaderSupported()            && !config.isExempted(cycle.getRequest().getUrl()))
+			&& webResponse.isHeaderSupported())
 		{
-			webResponse.setHeader("Referrer-Policy", config.getMode().getKeyword());
+			// a null value removes the header ServletWebResponse set when the response was
+			// created, before the request url was known
+			webResponse.setHeader("Referrer-Policy",
+				config.isExempted(cycle.getRequest().getUrl()) ? null
+					: config.getMode().getKeyword());
 		}
 	}
 }

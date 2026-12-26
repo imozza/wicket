@@ -217,6 +217,46 @@ public class WicketFilterTest
 	}
 
 	/**
+	 * The security headers are set when the response is created, so they are also on the
+	 * response to an unknown path, for which no handler is resolved.
+	 *
+	 * @throws IOException
+	 * @throws ServletException
+	 */
+	@Test
+	void securityHeadersOnUnknownPath() throws IOException, ServletException
+	{
+		try
+		{
+			application = new MockApplication();
+			WicketFilter filter = new WicketFilter();
+			filter.init(new FilterTestingConfig());
+			ThreadContext.setApplication(application);
+			MockHttpServletRequest request = new MockHttpServletRequest(application, null, null);
+			request.setURL(request.getContextPath() + request.getServletPath() +
+				"/no-such-path");
+			MockHttpServletResponse response = new MockHttpServletResponse(request);
+			filter.doFilter(request, response, new FilterChain()
+			{
+				@Override
+				public void doFilter(ServletRequest servletRequest,
+					ServletResponse servletResponse) throws IOException, ServletException
+				{
+				}
+			});
+			assertEquals("strict-origin-when-cross-origin",
+				response.getHeader("Referrer-Policy"));
+			assertEquals("same-origin", response.getHeader("Cross-Origin-Opener-Policy"));
+			assertEquals("require-corp",
+				response.getHeader("Cross-Origin-Embedder-Policy-Report-Only"));
+		}
+		finally
+		{
+			ThreadContext.detach();
+		}
+	}
+
+	/**
 	 * @throws IOException
 	 * @throws ServletException
 	 * @throws ParseException

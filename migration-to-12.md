@@ -284,6 +284,28 @@ A deployment that sets the header itself, in a filter or a proxy, can turn Wicke
 getSecuritySettings().getContentTypeOptionsConfiguration().setEnabled(false);
 ```
 
+## `Referrer-Policy: strict-origin-when-cross-origin` is set on every response
+
+Wicket now sets the response header `Referrer-Policy: strict-origin-when-cross-origin` by default. That is the policy browsers already apply when no header is sent — the full URL as referrer to same-origin destinations, only the origin cross-origin, and nothing on an HTTPS to HTTP downgrade — now explicit, and present on every response: pages, Ajax responses, resources, redirects, error pages, responses that are reset while handling an exception, and the 404 response to a path that resolves no handler. The `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers are likewise set when the response is created and again after it is reset, so they reach those responses too.
+
+An application that wants a different policy, exempted paths, or no header at all configures it in `init()`:
+
+```java
+// a stricter policy; note that same-origin breaks embeds that need a Referer,
+// such as video players, and makes browsers send Origin: null with form posts
+// to another origin
+getSecuritySettings().setReferrerPolicyConfiguration(ReferrerPolicyMode.SAME_ORIGIN);
+
+// exempted paths, matched against the request path without a leading slash
+getSecuritySettings().setReferrerPolicyConfiguration(
+    ReferrerPolicyMode.STRICT_ORIGIN_WHEN_CROSS_ORIGIN, "exempt", "also-exempt/*");
+
+// no Referrer-Policy header
+getSecuritySettings().setReferrerPolicyConfiguration(ReferrerPolicyMode.DISABLED);
+```
+
+A handler that sets its own `Referrer-Policy` header still overrides the configured default.
+
 ## `CookieUtils` saves cookies as `HttpOnly` by default
 
 `CookieDefaults#isHttpOnly()` is now `true` by default, so the scripts of a page can no longer read a cookie that is saved with `CookieUtils`. Before, a script that is injected into a page could read the value and send it away.
